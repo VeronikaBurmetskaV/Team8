@@ -23,14 +23,14 @@ import {
   slideForKey,
   slideForSwipe,
   type HeroBrandSlide,
-} from "./heroCarousel";
+} from "./heroSlides";
 import bannerStyles from "./CatalogPage.module.css";
 import styles from "./HeroCarousel.module.css";
 
 /**
  * The hero of the home page as a carousel: slide 1 is the hedgehog banner (given as `hedgehog`,
  * unchanged), slides 2–7 advertise the six brands with the most Published cards with a photo
- * (heroCarousel.ts). The brand slides come once GET /api/brands and the whole feed are in;
+ * (heroSlides.ts). The brand slides come once GET /api/brands and the whole feed are in;
  * until then the hedgehog is alone.
  */
 export function HeroCarousel({ hedgehog }: { hedgehog: ReactNode }) {
