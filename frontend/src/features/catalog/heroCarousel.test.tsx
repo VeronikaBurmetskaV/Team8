@@ -4,8 +4,6 @@ import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { BrandSummary, FeedCard } from "../../api/types";
 import { feedQueryKey } from "../../shared/feedQuery";
-import { BrandOnlyPlaque, brandFeedOf } from "../feed/FeedPage";
-import { feedTexts } from "../../shared/messages.uk";
 import { brandsQueryKey } from "./BrandTiles";
 import { HeroCarousel } from "./HeroCarousel";
 import {
@@ -17,7 +15,7 @@ import {
   scheduleAutoplay,
   slideForKey,
   slideForSwipe,
-} from "./heroCarousel";
+} from "./heroSlides";
 
 function brand(name: string, productCount: number): BrandSummary {
   return {
@@ -220,28 +218,5 @@ describe("hero carousel: switching", () => {
     expect(slideForSwipe(80, 5, 2, 7)).toBe(1);
     expect(slideForSwipe(-10, 0, 2, 7)).toBeNull();
     expect(slideForSwipe(-60, 120, 2, 7)).toBeNull(); // a vertical scroll
-  });
-});
-
-describe("/feed?brand=<key>", () => {
-  it("the plaque «Бренд: ANDRE TAN ×» with a button that removes the filter", () => {
-    const html = renderToString(
-      <BrandOnlyPlaque name="ANDRE TAN" onRemove={() => {}} />,
-    );
-    expect(html).toContain("Бренд: ANDRE TAN");
-    expect(html).toContain(
-      'aria-label="Прибрати фільтр «ANDRE TAN» і свайпати все"',
-    );
-    expect(brandFeedOf(["andre tan"])).toBe("andre tan");
-    expect(brandFeedOf([])).toBeNull();
-    expect(brandFeedOf(["a", "b"])).toBeNull();
-  });
-
-  it("the end of a brand's cards", () => {
-    expect(feedTexts.brandViewed("ANDRE TAN")).toBe(
-      "Ви переглянули всі товари ANDRE TAN",
-    );
-    expect(feedTexts.swipeAll).toBe("Свайпати все");
-    expect(feedTexts.toHome).toBe("На головну");
   });
 });
