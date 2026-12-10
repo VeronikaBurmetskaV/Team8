@@ -87,6 +87,11 @@ class CatalogImportJob {
         UUID sourceId = sync.registerSource(code, importer.baseUrl().toString(), importer.marketplaceName());
         // Like marketplace_name: follows the config on every start, also when the run is skipped.
         sync.saveLogoBackground(code, logoBackground(code));
+        // A logo set by hand (logo-url) also follows the config on every start: no re-import.
+        String configuredLogo = configuredLogoUrl(code);
+        if (configuredLogo != null) {
+            sync.saveConfiguredLogo(code, configuredLogo);
+        }
         // A one-gender brand (default-gender): its stored cards follow at once, new ones on import.
         sync.useDefaultGender(code, defaultGender(code));
         // While a pass over the catalogue goes on, the next part comes sooner than an update.
@@ -109,9 +114,12 @@ class CatalogImportJob {
         // The logo first: a source with many products may use up the request cap on its pages,
         // and its brand tile would then never get a logo. Stored only if the run doesn't fail;
         // a 403/429 on the home page stops the source like on any other page (no product fetch).
+        // No search when the config sets logo-url.
         SiteLogo.Logo logo = SiteLogo.Logo.NONE;
         try {
-            logo = readLogo(importer, fetcher);
+            if (configuredLogo == null) {
+                logo = readLogo(importer, fetcher);
+            }
             // The cap per source (ADR-0014, addendum 2026-12-02): one place for every importer type,
             // the source's own value from max-products-per-source-overrides first (0 = no cap).
             // Once the source is full, the fetcher sends no more requests and the pass is done.
@@ -198,6 +206,13 @@ class CatalogImportJob {
     private ua.fulla.products.ProductGender defaultGender(String code) {
         return properties.sources().stream().filter(source -> source.code().equals(code))
             .map(ImportProperties.Source::defaultGender).filter(java.util.Objects::nonNull).findFirst()
+            .orElse(null);
+    }
+
+    /** {@code logo-url} of the config entry with this code; null when there is none. */
+    private String configuredLogoUrl(String code) {
+        return properties.sources().stream().filter(source -> source.code().equals(code))
+            .map(ImportProperties.Source::logoUrl).filter(java.util.Objects::nonNull).findFirst()
             .orElse(null);
     }
 

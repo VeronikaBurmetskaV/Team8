@@ -91,6 +91,18 @@ public class BrandProfileService {
         return repository.allNames().stream().anyMatch(saved -> NameMatch.same(saved, rawName));
     }
 
+    /**
+     * Dev demo seed only (ADR-0022): gives a demo brand the logo of its fixture, an external
+     * {@code https://} URL (never downloaded, ADR-0007), when its profile has no logo yet. The
+     * cabinet itself still only uploads logos ({@link #save}). Returns whether it was stored.
+     */
+    public boolean fillDemoLogoUrl(UUID brandId, String logoUrl) {
+        if (logoUrl == null || !logoUrl.startsWith("https://")) {
+            throw new IllegalArgumentException("A demo logo must be an https:// URL, got " + logoUrl);
+        }
+        return repository.fillLogoUrl(brandId, logoUrl);
+    }
+
     public BrandProfile get(UUID brandId) {
         return repository.findByBrandId(brandId).orElseThrow(() -> missingProfile(brandId));
     }

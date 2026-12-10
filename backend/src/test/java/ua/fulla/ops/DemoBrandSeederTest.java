@@ -4,11 +4,14 @@ import static io.zonky.test.db.AutoConfigureEmbeddedDatabase.DatabaseProvider.ZO
 import static io.zonky.test.db.AutoConfigureEmbeddedDatabase.RefreshMode.AFTER_EACH_TEST_METHOD;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +29,9 @@ import org.springframework.test.web.servlet.MockMvc;
 class DemoBrandSeederTest {
 
     static final DemoBrandFixture BEVZA = DemoBrandFixture.load(DemoBrandFixture.BEVZA);
+
+    /** The header logo of bevza.com (black letters on transparent, so the light tile suits it). */
+    static final String BEVZA_LOGO = "https://bevza.com/cdn/shop/files/b-logo-n.png?v=1694118053";
 
     @Autowired
     DemoBrandSeeder seeder;
@@ -50,6 +56,39 @@ class DemoBrandSeederTest {
             assertThat(p.productUrl()).startsWith("https://bevza.com/");
             assertThat(p.status()).isIn("DRAFT", "PUBLISHED");
         });
+        assertThat(BEVZA.profile().logoUrl()).isEqualTo(BEVZA_LOGO);
+    }
+
+    @Test
+    void theNewDemoBrandHasItsSiteLogoInApiBrands() throws Exception {
+        seeder.seed(BEVZA);
+
+        assertThat(logoUrlOf("demo-bevza@example.com")).isEqualTo(BEVZA_LOGO);
+        assertThat(apiBrandsLogo("Bevza(demo)")).isEqualTo(BEVZA_LOGO);
+    }
+
+    /** A demo brand created before the fixture had a logo gets it on the next start. */
+    @Test
+    void anEarlierDemoBrandWithoutALogoGetsItOnTheNextStart() throws Exception {
+        seeder.seed(BEVZA);
+        jdbc.sql("UPDATE brand_profiles SET logo_url = NULL").update();
+        long products = count("SELECT count(*) FROM products", null);
+
+        assertThat(seeder.seed(BEVZA)).isEqualTo(DemoBrandSeeder.Outcome.ALREADY_PRESENT);
+
+        assertThat(logoUrlOf("demo-bevza@example.com")).isEqualTo(BEVZA_LOGO);
+        assertThat(apiBrandsLogo("Bevza(demo)")).isEqualTo(BEVZA_LOGO);
+        assertThat(count("SELECT count(*) FROM products", null)).isEqualTo(products);
+    }
+
+    @Test
+    void aLogoAlreadySetIsKept() {
+        seeder.seed(BEVZA);
+        jdbc.sql("UPDATE brand_profiles SET logo_url = 'https://cdn.example.com/own.png'").update();
+
+        seeder.seed(BEVZA);
+
+        assertThat(logoUrlOf("demo-bevza@example.com")).isEqualTo("https://cdn.example.com/own.png");
     }
 
     @Test
@@ -114,8 +153,8 @@ class DemoBrandSeederTest {
 
         assertThat(count("SELECT count(*) FROM brand_accounts", null)).isEqualTo(accounts);
         assertThat(count("SELECT count(*) FROM products", null)).isEqualTo(products);
-        assertThat(jdbc.sql("SELECT name FROM brand_profiles WHERE brand_id = :id").param("id", own)
-            .query(String.class).single()).isEqualTo("bevza(DEMO)");
+        assertThat(jdbc.sql("SELECT name || '|' || (logo_url IS NULL) FROM brand_profiles WHERE brand_id = :id")
+            .param("id", own).query(String.class).single()).isEqualTo("bevza(DEMO)|true");
     }
 
     @Test
@@ -123,6 +162,21 @@ class DemoBrandSeederTest {
         assertThat(context.getBeansOfType(DevSeedRunner.class)).isEmpty();
         assertThat(count("SELECT count(*) FROM brand_accounts WHERE email = 'demo-bevza@example.com'", null))
             .isZero();
+    }
+
+    private String logoUrlOf(String email) {
+        return jdbc.sql("""
+                SELECT p.logo_url FROM brand_profiles p JOIN brand_accounts a ON a.id = p.brand_id
+                WHERE a.email = :email
+                """).param("email", email).query(String.class).single();
+    }
+
+    private String apiBrandsLogo(String name) throws Exception {
+        String json = mvc.perform(get("/api/brands")).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        List<String> logos = JsonPath.read(json, "$[?(@.name == '" + name + "')].logoUrl");
+        assertThat(logos).as("brand %s in /api/brands", name).hasSize(1);
+        return logos.get(0);
     }
 
     private long count(String sql, UUID id) {

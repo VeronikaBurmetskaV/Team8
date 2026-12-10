@@ -18,9 +18,10 @@ import ua.fulla.products.ProductService;
  * and publishing through the publish gate (products). All in one transaction: a failure leaves
  * nothing behind, and the next start tries again.
  *
- * <p>Idempotent: nothing is done when the demo email is registered or any brand already has the
- * demo brand's name (e.g. the same brand made by hand in the cabinet), so a restart never makes
- * duplicates and never touches an existing brand. Called only by {@link DevSeedRunner} (profile
+ * <p>Idempotent: nothing is created when the demo email is registered or any brand already has
+ * the demo brand's name (e.g. the same brand made by hand in the cabinet), so a restart never
+ * makes duplicates and never touches a brand made by hand. The one update: a demo brand made by
+ * an earlier start (its demo email) gets the fixture's logo while its profile has none. Called only by {@link DevSeedRunner} (profile
  * {@code dev}) and by tests; the bean itself does nothing on its own.
  */
 @Service
@@ -41,10 +42,15 @@ class DemoBrandSeeder {
     @Transactional
     Outcome seed(DemoBrandFixture demo) {
         DemoBrandFixture.Profile profile = demo.profile();
+        DemoBrandFixture.Account account = demo.account();
+        Optional<UUID> existing = accounts.demoBrandId(account.email());
+        if (existing.isPresent()) {
+            fillLogo(existing.get(), profile);
+            return Outcome.ALREADY_PRESENT;
+        }
         if (profiles.nameInUse(profile.name())) {
             return Outcome.ALREADY_PRESENT;
         }
-        DemoBrandFixture.Account account = demo.account();
         Optional<UUID> created = accounts.registerDemo(account.email(), account.password(),
             account.contactName(), profile.name(), profile.websiteUrl());
         if (created.isEmpty()) {
@@ -53,6 +59,7 @@ class DemoBrandSeeder {
         UUID brandId = created.get();
         // Consent with the server's fixed text (A-17), like the checkbox in the cabinet.
         profiles.save(brandId, null, profile.name(), profile.websiteUrl(), null, null, null, true, null);
+        fillLogo(brandId, profile);
 
         for (DemoBrandFixture.Product p : demo.products()) {
             ProductCategory category = ProductCategory.fromKey(p.category())
@@ -72,6 +79,13 @@ class DemoBrandSeeder {
             throw new IllegalStateException("Published " + published + " of " + toPublish.size() + " demo cards");
         }
         return Outcome.CREATED;
+    }
+
+    /** The fixture's logo URL, only while the profile has no logo (never replaces one). */
+    private void fillLogo(UUID brandId, DemoBrandFixture.Profile profile) {
+        if (profile.logoUrl() != null && !profile.logoUrl().isBlank()) {
+            profiles.fillDemoLogoUrl(brandId, profile.logoUrl().strip());
+        }
     }
 
     private static <T> List<T> orEmpty(List<T> list) {

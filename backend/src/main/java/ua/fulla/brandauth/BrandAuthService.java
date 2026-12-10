@@ -73,6 +73,14 @@ public class BrandAuthService {
     }
 
     /**
+     * Dev demo seed only ({@code ua.fulla.ops.DemoBrandSeeder}, ADR-0022): the ID of the account
+     * with this email, so a demo brand created by an earlier start can be brought up to date.
+     */
+    public Optional<UUID> demoBrandId(String rawEmail) {
+        return repository.findByEmail(StrictEmailValidator.normalize(rawEmail)).map(BrandAccount::id);
+    }
+
+    /**
      * Login with the brand name, email and password (US-21.1, ADR-0018). The checks run in this
      * order and the first that fails answers {@code 401} with its own code and field:
      * {@code EMAIL_NOT_FOUND} (fields.email) → {@code WRONG_PASSWORD} (fields.password) →

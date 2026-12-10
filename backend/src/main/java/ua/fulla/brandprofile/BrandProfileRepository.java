@@ -87,6 +87,21 @@ class BrandProfileRepository {
     }
 
     /**
+     * Dev demo seed only (ADR-0022): the external logo URL of a demo brand, only while the profile
+     * has no logo at all (neither an uploaded image nor a URL), so a logo set later is never
+     * replaced. Returns whether it was stored.
+     */
+    boolean fillLogoUrl(UUID brandId, String logoUrl) {
+        return jdbc.sql("""
+                UPDATE brand_profiles SET logo_url = :logoUrl, updated_at = now()
+                WHERE brand_id = :brandId AND logo_url IS NULL AND logo_image_id IS NULL
+                """)
+            .param("logoUrl", logoUrl)
+            .param("brandId", brandId)
+            .update() == 1;
+    }
+
+    /**
      * ADR-0017: records a successful site verification. Only while the website is still the one
      * that was checked (a parallel profile save may have changed it); the first verification
      * time of a domain is kept. Empty when the website changed meanwhile.

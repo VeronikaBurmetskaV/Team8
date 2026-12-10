@@ -6,7 +6,8 @@
   },
   "profile": {
     "name": "Bevza(demo)",
-    "websiteUrl": "https://bevza.com/"
+    "websiteUrl": "https://bevza.com/",
+    "logoUrl": "https://bevza.com/cdn/shop/files/b-logo-n.png?v=1694118053"
   },
   "sourceUrl": "https://bevza.com/products.json?limit=250",
   "products": [

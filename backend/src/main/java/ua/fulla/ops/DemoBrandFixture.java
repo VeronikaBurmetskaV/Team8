@@ -19,7 +19,8 @@ record DemoBrandFixture(Account account, Profile profile, String sourceUrl, List
     /** A clearly fake login, documented in README («Локальний запуск»). */
     record Account(String email, String password, String contactName) {}
 
-    record Profile(String name, String websiteUrl) {}
+    /** {@code logoUrl}: optional, the brand's own logo as an {@code https://} URL (never copied). */
+    record Profile(String name, String websiteUrl, String logoUrl) {}
 
     /** {@code status} is DRAFT or PUBLISHED; {@code category} a key of ProductCategory. */
     record Product(String externalId, String name, int priceUah, String photoUrl, String productUrl,

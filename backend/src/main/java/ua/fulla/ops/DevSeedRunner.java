@@ -31,7 +31,7 @@ class DevSeedRunner implements ApplicationRunner {
             DemoBrandSeeder.Outcome outcome = seeder.seed(bevza);
             log.info("Demo brand {}: {}", bevza.profile().name(),
                 outcome == DemoBrandSeeder.Outcome.CREATED
-                    ? "created with " + bevza.products().size() + " cards" : "already present, left as it is");
+                    ? "created with " + bevza.products().size() + " cards" : "already present (only an empty logo is filled)");
         } catch (RuntimeException e) {
             log.error("Demo brand seed failed; the app runs without it", e);
         }
